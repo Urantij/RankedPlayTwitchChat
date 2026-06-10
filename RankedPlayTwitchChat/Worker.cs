@@ -116,6 +116,7 @@ public class Worker
                         await context.Matches.FirstOrDefaultAsync(m => m.Id == roomId);
                     if (existingMatch != null)
                     {
+                        _logger.LogInformation("Был найден уже существующий матч");
                         return;
                     }
 
@@ -140,6 +141,8 @@ public class Worker
                     };
                     context.Matches.Add(match);
                     await context.SaveChangesAsync();
+
+                    _logger.LogInformation("Добавили новый матч");
 
                     string flag = Symbols.FindFlag(themRoom.Info.Country) ?? "?";
 
