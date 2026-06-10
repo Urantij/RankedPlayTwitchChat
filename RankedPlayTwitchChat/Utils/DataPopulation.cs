@@ -31,13 +31,39 @@ public static class DataPopulation
         2503806, 2503296, 2502832, 2502740, 2502629,
     ];
 
+    public static async Task AddAsync(string token, long[] rooms, Database database)
+    {
+        long myId = 9997982;
+
+        rooms = rooms.Order().ToArray();
+
+        using HttpClient client = new();
+
+        await using var context = await database.CreateContextAsync();
+
+        foreach (long roomId in rooms)
+        {
+            (MyRankedMatch match, MyContext context)?
+                pair = await LoadMatchAsync(client, database, myId, token, roomId);
+            if (pair == null)
+                continue;
+
+            pair.Value.context.Matches.Add(pair.Value.match);
+            await pair.Value.context.SaveChangesAsync();
+
+            await pair.Value.context.DisposeAsync();
+
+            Console.WriteLine($"added {roomId}");
+        }
+    }
+
     public static async Task DoAsync(string token, long[] additionalRooms, Database database)
     {
+        long myId = 9997982;
+
         using HttpClient client = new();
 
         long[] rooms = HardcodedRooms.Concat(additionalRooms).Distinct().Order().ToArray();
-
-        long myId = 9997982;
 
         int skip = 0;
         {
@@ -68,109 +94,125 @@ public static class DataPopulation
 
         foreach (long roomId in rooms.Skip(skip))
         {
-            JsonNode firstNode;
-            {
-                await Task.Delay(TimeSpan.FromSeconds(1));
-                using HttpRequestMessage requestMessage =
-                    new(HttpMethod.Get, $"https://osu.ppy.sh/api/v2/rooms/{roomId}");
-                requestMessage.Headers.Accept.Add(MediaTypeWithQualityHeaderValue.Parse("application/json"));
-                requestMessage.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-
-                using HttpResponseMessage responseMessage =
-                    await client.SendAsync(requestMessage, HttpCompletionOption.ResponseContentRead);
-
-                string responseString = await responseMessage.Content.ReadAsStringAsync();
-                firstNode = JsonNode.Parse(responseString);
-            }
-
-            JsonArray playlist = firstNode["playlist"].AsArray();
-
-            if (playlist.Count == 0)
-            {
-                Console.WriteLine($"{roomId} no items");
+            (MyRankedMatch match, MyContext context)?
+                pair = await LoadMatchAsync(client, database, myId, token, roomId);
+            if (pair == null)
                 continue;
-            }
 
-            int ruleset = playlist[0]["ruleset_id"].GetValue<int>();
-            if (ruleset != 0)
-            {
-                Console.WriteLine($"не стд {roomId}");
-                continue;
-            }
+            pair.Value.context.Matches.Add(pair.Value.match);
+            await pair.Value.context.SaveChangesAsync();
 
-            JsonNode secondNode;
-            {
-                await Task.Delay(TimeSpan.FromSeconds(1));
-                using HttpRequestMessage requestMessage =
-                    new(HttpMethod.Get, $"https://osu.ppy.sh/api/v2/rooms/{roomId}/leaderboard");
-                requestMessage.Headers.Accept.Add(MediaTypeWithQualityHeaderValue.Parse("application/json"));
-                requestMessage.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-
-                using HttpResponseMessage responseMessage =
-                    await client.SendAsync(requestMessage, HttpCompletionOption.ResponseContentRead);
-
-                string responseString = await responseMessage.Content.ReadAsStringAsync();
-                secondNode = JsonNode.Parse(responseString);
-            }
-
-            // https://osu.ppy.sh/multiplayer/rooms/2553779
-            // оказывается партисипантом может быть 1)
-
-            // а ещё нельзя отличить дуели от норм ранкеда)
-
-            JsonArray leaderboard = secondNode["leaderboard"].AsArray();
-            if (leaderboard.Count != 2)
-            {
-                Console.WriteLine($"че матч? {roomId}");
-                continue;
-            }
-
-            JsonNode winner = leaderboard[0];
-            JsonNode loser = leaderboard[1];
-
-            long winnerId = winner["user_id"].GetValue<long>();
-            string winnerName = winner["user"]["username"].GetValue<string>();
-            long loserId = loser["user_id"].GetValue<long>();
-            string loserName = loser["user"]["username"].GetValue<string>();
-
-            if (winnerId == myId)
-            {
-                Console.WriteLine($"мы победии! {roomId}");
-            }
-            else
-            {
-                Console.WriteLine($"ми проиграли.. {roomId}");
-            }
-
-            DateTimeOffset date = DateTimeOffset.Parse(firstNode["starts_at"].GetValue<string>());
-
-            using MyContext context = await database.CreateContextAsync();
-
-            MyRankedUser winDb = await database.EnsureUserAsync(context, winnerId, winnerName);
-            MyRankedUser loseDb = await database.EnsureUserAsync(context, loserId, loserName);
-
-            MyRankedMatch match = new()
-            {
-                Date = date,
-                Id = roomId,
-                Players =
-                [
-                    new MyRankedMatchPlayer()
-                    {
-                        MatchId = roomId,
-                        UserId = winnerId,
-                        Win = true
-                    },
-                    new MyRankedMatchPlayer()
-                    {
-                        MatchId = roomId,
-                        UserId = loserId,
-                        Win = false
-                    }
-                ]
-            };
-            context.Matches.Add(match);
-            await context.SaveChangesAsync();
+            await pair.Value.context.DisposeAsync();
         }
+    }
+
+    private static async Task<(MyRankedMatch match, MyContext context)?> LoadMatchAsync(HttpClient client,
+        Database database, long myId,
+        string token,
+        long roomId)
+    {
+        JsonNode firstNode;
+        {
+            await Task.Delay(TimeSpan.FromSeconds(1));
+            using HttpRequestMessage requestMessage =
+                new(HttpMethod.Get, $"https://osu.ppy.sh/api/v2/rooms/{roomId}");
+            requestMessage.Headers.Accept.Add(MediaTypeWithQualityHeaderValue.Parse("application/json"));
+            requestMessage.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            using HttpResponseMessage responseMessage =
+                await client.SendAsync(requestMessage, HttpCompletionOption.ResponseContentRead);
+
+            string responseString = await responseMessage.Content.ReadAsStringAsync();
+            firstNode = JsonNode.Parse(responseString);
+        }
+
+        JsonArray playlist = firstNode["playlist"].AsArray();
+
+        if (playlist.Count == 0)
+        {
+            Console.WriteLine($"{roomId} no items");
+            return null;
+        }
+
+        int ruleset = playlist[0]["ruleset_id"].GetValue<int>();
+        if (ruleset != 0)
+        {
+            Console.WriteLine($"не стд {roomId}");
+            return null;
+        }
+
+        JsonNode secondNode;
+        {
+            await Task.Delay(TimeSpan.FromSeconds(1));
+            using HttpRequestMessage requestMessage =
+                new(HttpMethod.Get, $"https://osu.ppy.sh/api/v2/rooms/{roomId}/leaderboard");
+            requestMessage.Headers.Accept.Add(MediaTypeWithQualityHeaderValue.Parse("application/json"));
+            requestMessage.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            using HttpResponseMessage responseMessage =
+                await client.SendAsync(requestMessage, HttpCompletionOption.ResponseContentRead);
+
+            string responseString = await responseMessage.Content.ReadAsStringAsync();
+            secondNode = JsonNode.Parse(responseString);
+        }
+
+        // https://osu.ppy.sh/multiplayer/rooms/2553779
+        // оказывается партисипантом может быть 1)
+
+        // а ещё нельзя отличить дуели от норм ранкеда)
+
+        JsonArray leaderboard = secondNode["leaderboard"].AsArray();
+        if (leaderboard.Count != 2)
+        {
+            Console.WriteLine($"че матч? {roomId}");
+            return null;
+        }
+
+        JsonNode winner = leaderboard[0];
+        JsonNode loser = leaderboard[1];
+
+        long winnerId = winner["user_id"].GetValue<long>();
+        string winnerName = winner["user"]["username"].GetValue<string>();
+        long loserId = loser["user_id"].GetValue<long>();
+        string loserName = loser["user"]["username"].GetValue<string>();
+
+        if (winnerId == myId)
+        {
+            Console.WriteLine($"мы победии! {roomId}");
+        }
+        else
+        {
+            Console.WriteLine($"ми проиграли.. {roomId}");
+        }
+
+        DateTimeOffset date = DateTimeOffset.Parse(firstNode["starts_at"].GetValue<string>());
+
+        MyContext context = await database.CreateContextAsync();
+
+        MyRankedUser winDb = await database.EnsureUserAsync(context, winnerId, winnerName);
+        MyRankedUser loseDb = await database.EnsureUserAsync(context, loserId, loserName);
+
+        MyRankedMatch match = new()
+        {
+            Date = date,
+            Id = roomId,
+            Players =
+            [
+                new MyRankedMatchPlayer()
+                {
+                    MatchId = roomId,
+                    UserId = winnerId,
+                    Win = true
+                },
+                new MyRankedMatchPlayer()
+                {
+                    MatchId = roomId,
+                    UserId = loserId,
+                    Win = false
+                }
+            ]
+        };
+
+        return (match, context);
     }
 }

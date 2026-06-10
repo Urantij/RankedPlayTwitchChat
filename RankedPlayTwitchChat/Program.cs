@@ -15,7 +15,7 @@ class Program
 
         if (args.Contains("--help"))
         {
-            Console.WriteLine("--populate --announce");
+            Console.WriteLine("--populate (--add) --announce");
             return;
         }
 
@@ -44,21 +44,44 @@ class Program
 
             string osuToken = (await File.ReadAllLinesAsync("./osutoken"))[0];
 
-            long[] additionalRooms;
-            if (File.Exists("./rooms"))
+            if (args.Contains("--add"))
             {
-                additionalRooms = (await File.ReadAllTextAsync("./rooms"))
+                if (!File.Exists("./add"))
+                {
+                    Console.WriteLine("./add");
+                    return;
+                }
+
+                long[] addRooms = (await File.ReadAllTextAsync("./add"))
                     .Split([',', ' '], StringSplitOptions.RemoveEmptyEntries)
                     .Select(long.Parse)
                     .ToArray();
-                Console.WriteLine($"{additionalRooms.Length} rooms");
-            }
-            else additionalRooms = [];
+                Console.WriteLine($"{addRooms.Length} rooms");
 
-            await Utils.DataPopulation.DoAsync(
-                osuToken,
-                additionalRooms,
-                database);
+                await Utils.DataPopulation.AddAsync(
+                    osuToken,
+                    addRooms,
+                    database);
+            }
+            else
+            {
+                long[] additionalRooms;
+                if (File.Exists("./rooms"))
+                {
+                    additionalRooms = (await File.ReadAllTextAsync("./rooms"))
+                        .Split([',', ' '], StringSplitOptions.RemoveEmptyEntries)
+                        .Select(long.Parse)
+                        .ToArray();
+                    Console.WriteLine($"{additionalRooms.Length} rooms");
+                }
+                else additionalRooms = [];
+
+                await Utils.DataPopulation.DoAsync(
+                    osuToken,
+                    additionalRooms,
+                    database);
+            }
+
             return;
         }
 
