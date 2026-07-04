@@ -171,7 +171,7 @@ public class Worker
                     }
 
                     await _chat.SendTextAsync(
-                        $"Новый матч! {obj.RankedPlay.StarRating:F3}* Играешь против {themRoom.Info.Username} {flag} ({them.Info.Rating}) {statString}");
+                        $"Новый матч! {obj.RankedPlay.StarRating:F3}* Играешь против {themRoom.Info.Username} {flag} ({them.Rating}) {statString}");
                 }
                 catch (Exception e)
                 {

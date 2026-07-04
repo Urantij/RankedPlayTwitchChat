@@ -343,14 +343,9 @@ public class Room(long roomId, Room.User[] users)
     [JsonPropertyName("users")] public User[] Users { get; } = users;
 }
 
-public class RankedPlayUserData(long id, RankedPlayUserInfo info)
+public class RankedPlayUserData(long id, int rating, int life, int roundsWon, double damageMultiplier)
 {
     [JsonPropertyName("id")] public long Id { get; } = id;
-    [JsonPropertyName("info")] public RankedPlayUserInfo Info { get; } = info;
-}
-
-public class RankedPlayUserInfo(int rating, int life, int roundsWon, double damageMultiplier)
-{
     [JsonPropertyName("rating")] public int Rating { get; } = rating;
     [JsonPropertyName("life")] public int Life { get; } = life;
     [JsonPropertyName("roundsWon")] public int RoundsWon { get; } = roundsWon;
