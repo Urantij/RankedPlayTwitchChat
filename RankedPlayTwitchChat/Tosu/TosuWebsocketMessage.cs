@@ -358,16 +358,16 @@ public class RankedPlay(
     double damageMultiplier,
     double starRating,
     RankedPlayUserData[] users,
-    long? activeUserId,
-    long? winningUserId)
+    long activeUserId,
+    long winningUserId)
 {
     [JsonPropertyName("stage")] public RankedPlayStage Stage { get; } = stage;
     [JsonPropertyName("currentRound")] public int CurrentRound { get; } = currentRound;
     [JsonPropertyName("damageMultiplier")] public double DamageMultiplier { get; } = damageMultiplier;
     [JsonPropertyName("starRating")] public double StarRating { get; } = starRating;
     [JsonPropertyName("users")] public RankedPlayUserData[] Users { get; } = users;
-    [JsonPropertyName("activeUserId")] public long? ActiveUserId { get; } = activeUserId;
-    [JsonPropertyName("winningUserId")] public long? WinningUserId { get; } = winningUserId;
+    [JsonPropertyName("activeUserId")] public long ActiveUserId { get; } = activeUserId;
+    [JsonPropertyName("winningUserId")] public long WinningUserId { get; } = winningUserId;
 }
 
 public class Profile(long id, string name)

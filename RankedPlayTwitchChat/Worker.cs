@@ -58,7 +58,7 @@ public class Worker
 
         if (_gameData != null && _gameData.RoomId == obj.Room.RoomId)
         {
-            if (_gameData.WinnerId != null || obj.RankedPlay.WinningUserId == null)
+            if (_gameData.WinnerId != null || obj.RankedPlay.WinningUserId == -1)
                 return;
 
             _gameData.WinnerId = obj.RankedPlay.WinningUserId;
