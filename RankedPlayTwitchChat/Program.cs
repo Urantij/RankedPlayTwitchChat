@@ -131,8 +131,10 @@ class Program
         TosuWebsocket websocket = new TosuWebsocket(uri, loggerFactory);
 
         Worker worker = new(chat, websocket, database, loggerFactory);
-
         worker.Start();
+
+        // DataToFileManager dataToFileManager = new(websocket, loggerFactory);
+        // dataToFileManager.Start();
 
         await chat.StartAsync();
 
@@ -142,9 +144,13 @@ class Program
             {
                 while (true)
                 {
-                    await websocket.DoLoopAsync(["rankedPlay", "profile", "room", "leaderboard"]);
+                    await websocket.DoLoopAsync([
+                        "rankedPlay", "profile", "room", "leaderboard", "state",
+                        // new TosuFilterObject("play", ["combo", "accuracy"]),
+                        // new TosuFilterObject("menu", ["state", "bm"])
+                    ]);
                     // await websocket.DoLoopAsync();
-
+        
                     logger.LogInformation("а вебсокет здох, перезапустим...");
                     await Task.Delay(TimeSpan.FromSeconds(5));
                 }
@@ -169,6 +175,8 @@ class Program
                 break;
         }
 
+        // dataToFileManager.Dispose();
+        
         await websocketTask;
     }
 }
