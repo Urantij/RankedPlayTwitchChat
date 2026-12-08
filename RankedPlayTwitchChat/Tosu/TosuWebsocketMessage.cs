@@ -258,6 +258,37 @@ public enum CountryCode
     Mf = 252
 }
 
+public enum GameState
+{
+    Menu,
+    Edit,
+    Play,
+    Exit,
+    SelectEdit,
+    SelectPlay,
+    SelectDrawings,
+    ResultScreen,
+    Update,
+    Busy,
+    Unknown,
+    Lobby,
+    MatchSetup,
+    SelectMulti,
+    RankingVs,
+    OnlineSelection,
+    OptionsOffsetWizard,
+    RankingTagCoop,
+    RankingTeam,
+    BeatmapImport,
+    PackageUpdater,
+    Benchmark,
+    Tourney,
+
+    Charts
+    // spectating,
+    // watchingReplay
+}
+
 // Extracted as-is from "https://github.com/ppy/osu/blob/101cfffb80577e1910cb741b496743c2427617fa/osu.Game/Online/Multiplayer/MatchTypes/RankedPlay/RankedPlayStage.cs"
 public enum RankedPlayStage
 {
@@ -314,29 +345,12 @@ public enum RankedPlayStage
 
 public class Room(long roomId, Room.User[] users)
 {
-    public class User(int id, User.UserInfo? info)
+    public class User(int id, string username, CountryCode country, string? avatarUrl)
     {
-        public class UserInfo(string username, CountryCode country, string? avatarUrl)
-        {
-            // public class UserCountry
-            // {
-            //     [JsonPropertyName("number")] public int Number { get; }
-            //     [JsonPropertyName("name")] public string Name { get; }
-            //
-            //     public UserCountry(int number, string name)
-            //     {
-            //         Number = number;
-            //         Name = name;
-            //     }
-            // }
-
-            [JsonPropertyName("username")] public string Username { get; } = username;
-            [JsonPropertyName("countryCode")] public CountryCode Country { get; } = country;
-            [JsonPropertyName("avatarUrl")] public string? AvatarUrl { get; } = avatarUrl;
-        }
-
         [JsonPropertyName("id")] public int Id { get; } = id;
-        [JsonPropertyName("info")] public UserInfo? Info { get; } = info;
+        [JsonPropertyName("username")] public string Username { get; } = username;
+        [JsonPropertyName("countryCode")] public CountryCode Country { get; } = country;
+        [JsonPropertyName("avatarUrl")] public string? AvatarUrl { get; } = avatarUrl;
     }
 
     [JsonPropertyName("roomID")] public long RoomId { get; } = roomId;
@@ -391,8 +405,53 @@ public class Leaderboard(long id, string name, int score, Leaderboard.PlayerComb
     [JsonPropertyName("accuracy")] public double Accuracy { get; } = accuracy;
 }
 
-public class TosuWebsocketMessage(Room? room, RankedPlay? rankedPlay, Profile profile, Leaderboard[] leaderboard)
+public class Play(double accuracy, Play.PlayCombo combo)
 {
+    public class PlayCombo(int current, int max)
+    {
+        [JsonPropertyName("current")] public int Current { get; } = current;
+        [JsonPropertyName("max")] public int Max { get; } = max;
+    }
+
+    [JsonPropertyName("accuracy")] public double Accuracy { get; } = accuracy;
+    [JsonPropertyName("combo")] public PlayCombo Combo { get; } = combo;
+}
+
+// public class Menu(Menu.MenuBm bm, GameState state)
+// {
+//     public class MenuBm(MenuBm.MenuBmTime time)
+//     {
+//         public class MenuBmTime(int firstObj, int current, int full, int mp3)
+//         {
+//             [JsonPropertyName("firstObj")] public int FirstObj { get; } = firstObj;
+//             [JsonPropertyName("current")] public int Current { get; } = current;
+//             [JsonPropertyName("full")] public int Full { get; } = full;
+//             [JsonPropertyName("mp3")] public int Mp3 { get; } = mp3;
+//         }
+//
+//         [JsonPropertyName("time")] public MenuBmTime Time { get; } = time;
+//     }
+//
+//     [JsonPropertyName("state")] public GameState State { get; } = state;
+//     [JsonPropertyName("bm")] public MenuBm Bm { get; } = bm;
+// }
+
+public class State(GameState number, string name)
+{
+    [JsonPropertyName("number")] public GameState Number { get; } = number;
+    [JsonPropertyName("name")] public string Name { get; } = name;
+}
+
+public class TosuWebsocketMessage(
+    Play play,
+    State state,
+    Room? room,
+    RankedPlay? rankedPlay,
+    Profile profile,
+    Leaderboard[] leaderboard)
+{
+    [JsonPropertyName("play")] public Play Play { get; } = play;
+    [JsonPropertyName("state")] public State State { get; } = state;
     [JsonPropertyName("room")] public Room? Room { get; } = room;
     [JsonPropertyName("rankedPlay")] public RankedPlay? RankedPlay { get; } = rankedPlay;
     [JsonPropertyName("profile")] public Profile Profile { get; } = profile;

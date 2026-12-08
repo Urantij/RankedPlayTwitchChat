@@ -7,9 +7,9 @@ using Microsoft.Extensions.Logging;
 namespace RankedPlayTwitchChat.Tosu;
 
 [JsonSerializable(typeof(TosuWebsocketMessage))]
-partial class TosuJsonContext : JsonSerializerContext
-{
-}
+[JsonSerializable(typeof(TosuFilterObject[]))]
+[JsonSerializable(typeof(string[]))]
+partial class TosuJsonContext : JsonSerializerContext;
 
 public class TosuWebsocket : IDisposable
 {
@@ -28,7 +28,7 @@ public class TosuWebsocket : IDisposable
 
         _options = new JsonSerializerOptions()
         {
-            // TypeInfoResolver = TosuJsonContext.Default
+            TypeInfoResolver = TosuJsonContext.Default
         };
     }
 
@@ -44,7 +44,7 @@ public class TosuWebsocket : IDisposable
     /// <summary>
     /// Евейтит, пока не вылетит клиент, осторожно. Ну и ошибки кидает
     /// </summary>
-    public async Task DoLoopAsync(string[] filters, CancellationToken cancellationToken = default)
+    public async Task DoLoopAsync(object[] filters, CancellationToken cancellationToken = default)
     {
         if (_client.State != WebSocketState.None)
         {
@@ -140,10 +140,11 @@ public class TosuWebsocket : IDisposable
         }
     }
 
-    private static async Task SendFiltersAsync(ClientWebSocket client, string[] filters,
+    private static async Task SendFiltersAsync(ClientWebSocket client, object[] filters,
         CancellationToken cancellationToken)
     {
-        string content = $"applyFilters:{JsonSerializer.Serialize(filters)}";
+        string content =
+            $"applyFilters:{JsonSerializer.Serialize(filters, filters.GetType(), TosuJsonContext.Default)}";
 
         byte[] message = Encoding.UTF8.GetBytes(content);
 

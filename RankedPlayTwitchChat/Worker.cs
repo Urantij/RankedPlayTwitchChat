@@ -99,7 +99,7 @@ public class Worker
             // если ливнул его уже не будет тут.
             Room.User? themRoom = obj.Room.Users.FirstOrDefault(u => u != meRoom);
 
-            if (meRoom.Info == null || themRoom?.Info == null)
+            if (meRoom == null || themRoom == null)
                 return;
 
             GameData gameData = _gameData = new GameData(obj.Room.RoomId, themRoom.Id);
@@ -129,9 +129,9 @@ public class Worker
                         .Include(m => m.Players)
                         .ToArrayAsync();
 
-                    MyRankedUser meDb = await _database.EnsureUserAsync(context, me.Id, meRoom.Info.Username);
+                    MyRankedUser meDb = await _database.EnsureUserAsync(context, me.Id, meRoom.Username);
                     MyRankedUser themDb =
-                        await _database.EnsureUserAsync(context, gameData.EnemyId, themRoom.Info.Username);
+                        await _database.EnsureUserAsync(context, gameData.EnemyId, themRoom.Username);
 
                     MyRankedMatch match = new()
                     {
@@ -144,7 +144,7 @@ public class Worker
 
                     _logger.LogInformation("Добавили новый матч");
 
-                    string flag = Symbols.FindFlag(themRoom.Info.Country) ?? "?";
+                    string flag = Symbols.FindFlag(themRoom.Country) ?? "?";
 
                     string statString;
                     if (commonMatches.Length == 0)
@@ -171,7 +171,7 @@ public class Worker
                     }
 
                     await _chat.SendTextAsync(
-                        $"Новый матч! {obj.RankedPlay.StarRating:F3}* Играешь против {themRoom.Info.Username} {flag} ({them.Rating}) {statString}");
+                        $"Новый матч! {obj.RankedPlay.StarRating:F3}* Играешь против {themRoom.Username} {flag} ({them.Rating}) {statString}");
                 }
                 catch (Exception e)
                 {
