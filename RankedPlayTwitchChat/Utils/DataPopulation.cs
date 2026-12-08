@@ -1,4 +1,6 @@
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using RankedPlayTwitchChat.Storage;
@@ -8,6 +10,8 @@ namespace RankedPlayTwitchChat.Utils;
 
 public static class DataPopulation
 {
+    private static long myId = 9997982;
+
     // я открыл страницу ранкед плея, полностью её пролистал, скачал хтмл и регексом достал ссылки на все комнаты.
     private static readonly long[] HardcodedRooms =
     [
@@ -54,6 +58,306 @@ public static class DataPopulation
             await pair.Value.context.DisposeAsync();
 
             Console.WriteLine($"added {roomId}");
+        }
+    }
+
+    public static async Task<List<JsonObject>> DownloadRankedPlayHistoryAsync(int id, int? lastKnownRoomId)
+    {
+        using HttpClient client = new();
+
+        client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+
+        string? cursorString = null;
+
+        List<JsonObject> result = [];
+
+        do
+        {
+            var queryParams = new Dictionary<string, string?>
+            {
+                ["is_active"] = "0",
+            };
+
+            if (cursorString != null)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(10));
+
+                queryParams["cursor_string"] = cursorString;
+            }
+
+            using var content = new FormUrlEncodedContent(queryParams);
+            string queryString = await content.ReadAsStringAsync();
+
+            using HttpRequestMessage requestMessage =
+                new(HttpMethod.Get, $"https://osu.ppy.sh/users/{id}/ranked-play?{queryString}");
+
+            Console.WriteLine("Кидаем запрос...");
+
+            HttpResponseMessage responseMessage =
+                await client.SendAsync(requestMessage, HttpCompletionOption.ResponseContentRead);
+
+            responseMessage.EnsureSuccessStatusCode();
+
+            JsonObject responseObject = await responseMessage.Content.ReadFromJsonAsync<JsonObject>();
+
+            cursorString = responseObject?["cursor_string"]?.GetValue<string>();
+
+            if (cursorString == null)
+            {
+                Console.WriteLine("курсор пропал");
+            }
+
+            JsonArray? roomsArray = responseObject?["rooms"]?.AsArray();
+
+            if (roomsArray == null || roomsArray.Count == 0)
+            {
+                Console.WriteLine("румы пропали");
+                cursorString = null;
+                break;
+            }
+
+            int added = 0;
+            foreach (JsonNode roomNode in roomsArray)
+            {
+                long roomId = roomNode["id"].GetValue<long>();
+
+                if (roomId == lastKnownRoomId)
+                {
+                    Console.WriteLine("нашли уже известную руму");
+                    cursorString = null;
+                    break;
+                }
+
+                result.Add(roomNode.AsObject());
+                added++;
+            }
+
+            // RoomModel[] rooms = roomsArray.Deserialize<RoomModel[]>();
+            // foreach (RoomModel room in rooms)
+            // {
+            //     if (room.Id == lastKnownRoomId)
+            //     {
+            //         Console.WriteLine("нашли уже известную руму");
+            //         cursorString = null;
+            //         break;
+            //     }
+            //
+            //     result.Add(room);
+            //     added++;
+            // }
+
+            Console.WriteLine($"добавили {added} комнат");
+        } while (cursorString != null);
+
+        return result;
+    }
+
+    public static async Task<List<JsonObject>> DownloadRankedPlayHistoryFullyAsync(string token, int id,
+        int? lastKnownRoomId)
+    {
+        using HttpClient client = new();
+
+        using HttpClient secondClient = new();
+
+        client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+
+        string? cursorString = null;
+
+        List<JsonObject> result = [];
+
+        do
+        {
+            var queryParams = new Dictionary<string, string?>
+            {
+                ["is_active"] = "0",
+            };
+
+            if (cursorString != null)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(10));
+
+                queryParams["cursor_string"] = cursorString;
+            }
+
+            using var content = new FormUrlEncodedContent(queryParams);
+            string queryString = await content.ReadAsStringAsync();
+
+            using HttpRequestMessage requestMessage =
+                new(HttpMethod.Get, $"https://osu.ppy.sh/users/{id}/ranked-play?{queryString}");
+
+            Console.WriteLine("Кидаем запрос...");
+
+            HttpResponseMessage responseMessage =
+                await client.SendAsync(requestMessage, HttpCompletionOption.ResponseContentRead);
+
+            responseMessage.EnsureSuccessStatusCode();
+
+            JsonObject responseObject = await responseMessage.Content.ReadFromJsonAsync<JsonObject>();
+
+            cursorString = responseObject?["cursor_string"]?.GetValue<string>();
+
+            if (cursorString == null)
+            {
+                Console.WriteLine("курсор пропал");
+            }
+
+            JsonArray? roomsArray = responseObject?["rooms"]?.AsArray();
+
+            if (roomsArray == null || roomsArray.Count == 0)
+            {
+                Console.WriteLine("румы пропали");
+                cursorString = null;
+                break;
+            }
+
+            int added = 0;
+            foreach (JsonNode roomNode in roomsArray)
+            {
+                long roomId = roomNode["id"].GetValue<long>();
+
+                if (roomId == lastKnownRoomId)
+                {
+                    Console.WriteLine("нашли уже известную руму");
+                    cursorString = null;
+                    break;
+                }
+
+                var a = await Ggg(roomId, client, token);
+
+                JsonObject obj = new JsonObject();
+
+                obj["1"] = roomNode.DeepClone();
+                obj["2"] = a.roomNode.DeepClone();
+                obj["3"] = a.leaderboardRoom.DeepClone();
+
+                result.Add(obj);
+                added++;
+            }
+
+            Console.WriteLine($"добавили {added} комнат");
+        } while (cursorString != null);
+
+        return result;
+    }
+
+    static async Task<(JsonNode roomNode, JsonNode leaderboardRoom)> Ggg(long roomId, HttpClient client, string token)
+    {
+        JsonNode firstNode;
+        {
+            await Task.Delay(TimeSpan.FromSeconds(1));
+            using HttpRequestMessage requestMessage =
+                new(HttpMethod.Get, $"https://osu.ppy.sh/api/v2/rooms/{roomId}");
+            requestMessage.Headers.Accept.Add(MediaTypeWithQualityHeaderValue.Parse("application/json"));
+            requestMessage.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            using HttpResponseMessage responseMessage =
+                await client.SendAsync(requestMessage, HttpCompletionOption.ResponseContentRead);
+
+            string responseString = await responseMessage.Content.ReadAsStringAsync();
+            firstNode = JsonNode.Parse(responseString);
+        }
+
+        JsonNode secondNode;
+        {
+            await Task.Delay(TimeSpan.FromSeconds(1));
+            using HttpRequestMessage requestMessage =
+                new(HttpMethod.Get, $"https://osu.ppy.sh/api/v2/rooms/{roomId}/leaderboard");
+            requestMessage.Headers.Accept.Add(MediaTypeWithQualityHeaderValue.Parse("application/json"));
+            requestMessage.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            using HttpResponseMessage responseMessage =
+                await client.SendAsync(requestMessage, HttpCompletionOption.ResponseContentRead);
+
+            string responseString = await responseMessage.Content.ReadAsStringAsync();
+            secondNode = JsonNode.Parse(responseString);
+        }
+
+        return (firstNode, secondNode);
+    }
+
+    public static async Task ProcessFullHistoryAsync(string filePath, Database database)
+    {
+        await using FileStream fs = new(filePath, FileMode.Open);
+
+        IAsyncEnumerable<JsonObject> objs = JsonSerializer.DeserializeAsyncEnumerable<JsonObject>(fs);
+
+        await foreach (JsonObject obj in objs)
+        {
+            long roomId = obj["1"]["id"].GetValue<long>();
+
+            var firstNode = obj["2"].AsObject();
+            var secondNode = obj["3"].AsObject();
+
+            JsonArray playlist = firstNode["playlist"].AsArray();
+
+            if (playlist.Count == 0)
+            {
+                Console.WriteLine($"{roomId} no items");
+                continue;
+            }
+
+            int ruleset = playlist[0]["ruleset_id"].GetValue<int>();
+            if (ruleset != 0)
+            {
+                Console.WriteLine($"не стд {roomId}");
+                continue;
+            }
+
+            JsonArray leaderboard = secondNode["leaderboard"].AsArray();
+            if (leaderboard.Count != 2)
+            {
+                Console.WriteLine($"че матч? {roomId}");
+                continue;
+            }
+
+            JsonNode winner = leaderboard[0];
+            JsonNode loser = leaderboard[1];
+
+            long winnerId = winner["user_id"].GetValue<long>();
+            string winnerName = winner["user"]["username"].GetValue<string>();
+            long loserId = loser["user_id"].GetValue<long>();
+            string loserName = loser["user"]["username"].GetValue<string>();
+
+            if (winnerId == myId)
+            {
+                Console.WriteLine($"мы победии! {roomId}");
+            }
+            else
+            {
+                Console.WriteLine($"ми проиграли.. {roomId}");
+            }
+
+            DateTimeOffset date = DateTimeOffset.Parse(firstNode["starts_at"].GetValue<string>());
+
+            MyContext context = await database.CreateContextAsync();
+
+            MyRankedUser winDb = await database.EnsureUserAsync(context, winnerId, winnerName);
+            MyRankedUser loseDb = await database.EnsureUserAsync(context, loserId, loserName);
+
+            MyRankedMatch match = new()
+            {
+                Date = date,
+                Id = roomId,
+                Players =
+                [
+                    new MyRankedMatchPlayer()
+                    {
+                        MatchId = roomId,
+                        UserId = winnerId,
+                        Win = true
+                    },
+                    new MyRankedMatchPlayer()
+                    {
+                        MatchId = roomId,
+                        UserId = loserId,
+                        Win = false
+                    }
+                ]
+            };
+
+            context.Matches.Add(match);
+
+            await context.SaveChangesAsync();
         }
     }
 

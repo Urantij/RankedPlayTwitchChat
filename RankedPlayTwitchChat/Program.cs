@@ -1,8 +1,10 @@
-﻿using Microsoft.Extensions.Logging;
+﻿using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using RankedPlayTwitchChat.Storage;
 using RankedPlayTwitchChat.Storage.Models;
 using RankedPlayTwitchChat.Tosu;
 using RankedPlayTwitchChat.Twitge;
+using RankedPlayTwitchChat.Utils;
 
 namespace RankedPlayTwitchChat;
 
@@ -19,6 +21,21 @@ class Program
             return;
         }
 
+        if (args.Contains("--download"))
+        {
+            int userId = int.Parse(args[args.IndexOf("--download") + 1]);
+
+            var history = await DataPopulation.DownloadRankedPlayHistoryFullyAsync(
+                "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJhdWQiOiI0Nzg2MyIsImp0aSI6ImViYTY1NTk3NDI0NzFhYzBmMzRhNjJhYWI4YzA5MGM3MzRkMTkxMDVmM2Y0ZTIxY2QyZGJmODQ3MGM0NGQzNGVhZmM4YWVlNjQ5N2E1MzM0IiwiaWF0IjoxNzk2NzA1ODExLjM4NzM2OSwibmJmIjoxNzk2NzA1ODExLjM4NzM3MSwiZXhwIjoxNzk2NzkyMjExLjM4MjU4OCwic3ViIjoiNDc4NjMiLCJzY29wZXMiOlsicHVibGljIl19.lRyso5BU9dWUotwcrZ47vip-Ass-2VPsXaxiKnzSxY3XGFzxxgpWFl7XROSRTfH9_xIhK0A9x1jVJAVVhyO8Aib39lqWFR5mQ1oFsdT1lIAlJaYSwgnfYDtK6Kj5-ZTuR_vRWOcjq3y-mlufk8txXo90tdFDxoLZnJhVBphK8kza-9gEAU9jAVSYefPTzEeMESIQf6DHoU-wfnW-lyIxUEZVIyshTdGsjZuj-YEVNOpWFRuS42EQ4psoYcjijuH5R9VLhkwkcHkSJsDT7Z2GNAHiDFeTgiYDuDdw3il_GIzKceVmhnjD0i6v20-Ap4zc2GSRshqQKSkSmOd43EN0_yPL6THXZ54j6etD6UEKb7TI8ffcEdM1I0mVRgyfQeNAbscG7gxCRv9XISjGCcToSBDNfJEumaluvDylBZ8VzUq23DPn29djdaZV9cabRFfu_C_Kzjm5ZL7ZJEIfjPtrxIteZOltluiyfM_w6WEK3INWDlwzpudq49yl2E_3bElCRZYX1ObDN1t2ZoG-V8NdlwGsyqzFj9PknjgL4bAw5Uw9QC-Isz6P1Xq1zuWCSxPva4H9osKmeqpUh9u0m9ksf3xFCvTZdn-eA7S_2HXlrr_r_DYtpPgSvJd2M_DrkolgKPeE_iSkEnU7whQFfJCV4Wbj5g6naAXDagi93r2RQZk",
+                userId, null);
+
+            string data = JsonSerializer.Serialize(history);
+
+            await File.WriteAllTextAsync("./historyfull.json", data);
+
+            return;
+        }
+
         ILoggerFactory loggerFactory =
             LoggerFactory.Create(bco =>
             {
@@ -32,6 +49,19 @@ class Program
         {
             // да в аот смерть. мне всё равно
             await context.Database.EnsureCreatedAsync();
+        }
+
+        if (args.Contains("--process"))
+        {
+            await using (MyContext context = await database.CreateContextAsync())
+            {
+                await context.Database.EnsureDeletedAsync();
+                await context.Database.EnsureCreatedAsync();
+            }
+
+            await DataPopulation.ProcessFullHistoryAsync("./historyfull.json", database);
+
+            return;
         }
 
         if (args.Contains("--populate"))
